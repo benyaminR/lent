@@ -13,7 +13,7 @@ function matchesStatus(loan: Loan, status: LoanStatus): boolean {
   return (loan.returnedOn === null) === (status === "outstanding");
 }
 
-function newestFirst(a: Loan, b: Loan): number {
+function compareNewestFirst(a: Loan, b: Loan): number {
   if (a.lentOn !== b.lentOn) return a.lentOn < b.lentOn ? 1 : -1;
   if (a.createdAt === b.createdAt) return 0;
   return a.createdAt < b.createdAt ? 1 : -1;
@@ -38,7 +38,7 @@ export function createMemoryStore(): LoanStore {
       return loan;
     },
     list(status) {
-      return [...loans.values()].filter((loan) => matchesStatus(loan, status)).sort(newestFirst);
+      return [...loans.values()].filter((loan) => matchesStatus(loan, status)).sort(compareNewestFirst);
     },
     get(id) {
       return loans.get(id);

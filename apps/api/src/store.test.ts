@@ -49,11 +49,12 @@ describe("createMemoryStore", () => {
     expect(store.list("all").map((loan) => loan.id)).toEqual([secondSameDay.id, firstSameDay.id, older.id]);
   });
 
-  it("list('outstanding') and list('returned') split on returnedOn", () => {
+  it("list('outstanding') and list('returned') split on returnedOn, list('all') keeps both", () => {
     const { store, older, firstSameDay, secondSameDay } = seed();
     store.markReturned(firstSameDay.id, "2026-12-05");
     expect(store.list("outstanding").map((loan) => loan.id)).toEqual([secondSameDay.id, older.id]);
     expect(store.list("returned").map((loan) => loan.id)).toEqual([firstSameDay.id]);
+    expect(store.list("all").map((loan) => loan.id)).toEqual([secondSameDay.id, firstSameDay.id, older.id]);
   });
 
   it("get returns the loan by id and undefined for an unknown id", () => {

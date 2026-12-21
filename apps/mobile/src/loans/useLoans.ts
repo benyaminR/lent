@@ -8,11 +8,11 @@ export type LoansState = { kind: "loading" } | { kind: "error" } | { kind: "load
 
 export function useLoans(status: LoanStatus): { state: LoansState; reload: () => void } {
   const [state, setState] = useState<LoansState>({ kind: "loading" });
-  const latestRequest = useRef(0);
+  const latestRequestId = useRef(0);
 
   const reload = useCallback(() => {
-    const request = ++latestRequest.current;
-    const isLatest = () => request === latestRequest.current;
+    const request = ++latestRequestId.current;
+    const isLatest = () => request === latestRequestId.current;
     setState({ kind: "loading" });
     listLoans(status).then(
       (loans) => isLatest() && setState({ kind: "loaded", loans }),
@@ -24,7 +24,7 @@ export function useLoans(status: LoanStatus): { state: LoansState; reload: () =>
     useCallback(() => {
       reload();
       return () => {
-        latestRequest.current += 1;
+        latestRequestId.current += 1;
       };
     }, [reload]),
   );

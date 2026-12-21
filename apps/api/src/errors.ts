@@ -5,7 +5,7 @@ interface SchemaIssue {
   readonly message: string;
 }
 
-export function validationError(issues: readonly SchemaIssue[], message = "Invalid request"): ApiError {
+export function buildValidationError(issues: readonly SchemaIssue[], message = "Invalid request"): ApiError {
   return {
     error: "validation",
     message,
@@ -13,10 +13,10 @@ export function validationError(issues: readonly SchemaIssue[], message = "Inval
   };
 }
 
-export function notFoundError(message = "Not found"): ApiError {
+export function buildNotFoundError(message = "Not found"): ApiError {
   return { error: "not_found", message };
 }
 
-export function alreadyReturnedError(message = "Loan already returned"): ApiError {
+export function buildAlreadyReturnedError(message = "Loan already returned"): ApiError {
   return { error: "already_returned", message };
 }

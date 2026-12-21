@@ -1,44 +1,44 @@
 import { useState } from "react";
 
 import { createLoan } from "../api/loans";
-import { emptyLoanForm, type LoanFormValues, parseLoanForm } from "./form";
+import { createEmptyLoanForm, type LoanFormValues, parseLoanForm } from "./form";
 
 export interface LoanForm {
   values: LoanFormValues;
   errors: string[];
-  saveFailed: boolean;
-  saving: boolean;
+  hasSaveFailed: boolean;
+  isSaving: boolean;
   setField: (field: keyof LoanFormValues, value: string) => void;
   submit: () => Promise<void>;
 }
 
 export function useLoanForm(onSaved: () => void): LoanForm {
-  const [values, setValues] = useState<LoanFormValues>(() => emptyLoanForm(new Date()));
+  const [values, setValues] = useState<LoanFormValues>(() => createEmptyLoanForm(new Date()));
   const [errors, setErrors] = useState<string[]>([]);
-  const [saveFailed, setSaveFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [hasSaveFailed, setHasSaveFailed] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const setField = (field: keyof LoanFormValues, value: string) =>
     setValues((current) => ({ ...current, [field]: value }));
 
   const submit = async () => {
     const parsed = parseLoanForm(values);
-    setSaveFailed(false);
-    if (!parsed.ok) {
+    setHasSaveFailed(false);
+    if (!parsed.isValid) {
       setErrors(parsed.errors);
       return;
     }
     setErrors([]);
-    setSaving(true);
+    setIsSaving(true);
     try {
       await createLoan(parsed.input);
       onSaved();
     } catch {
-      setSaveFailed(true);
+      setHasSaveFailed(true);
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
 
-  return { values, errors, saveFailed, saving, setField, submit };
+  return { values, errors, hasSaveFailed, isSaving, setField, submit };
 }

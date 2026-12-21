@@ -32,15 +32,15 @@ export default function NewLoanScreen() {
           />
         </View>
       ))}
-      {form.errors.map((message) => (
-        <Text key={message} style={styles.error}>
+      {form.errors.map((message, index) => (
+        <Text key={index} style={styles.error}>
           {message}
         </Text>
       ))}
-      {form.saveFailed && <Text style={styles.error}>Could not save loan</Text>}
+      {form.hasSaveFailed && <Text style={styles.error}>Could not save loan</Text>}
       <Pressable
         accessibilityRole="button"
-        disabled={form.saving}
+        disabled={form.isSaving}
         onPress={() => void form.submit()}
         style={styles.save}
       >
