@@ -47,9 +47,13 @@ function NewLoanStub() {
   return <Text>New loan stub</Text>;
 }
 
+function BorrowersStub() {
+  return <Text>Borrowers stub</Text>;
+}
+
 function renderHome() {
   return renderRouter(
-    { _layout: RootLayout, index: HomeScreen, "loans/new": NewLoanStub },
+    { _layout: RootLayout, index: HomeScreen, "loans/new": NewLoanStub, borrowers: BorrowersStub },
     { initialUrl: "/" },
   );
 }
@@ -146,5 +150,16 @@ describe("home route", () => {
 
     expect(await screen.findByText("New loan stub")).toBeOnTheScreen();
     expect(screen).toHavePathname("/loans/new");
+  });
+
+  it("navigates to /borrowers when Borrowers is pressed", async () => {
+    mockFetch({ status: 200, body: { loans: [] } });
+    await renderHome();
+    await screen.findByText("Nothing lent out");
+
+    await fireEvent.press(screen.getByText("Borrowers"));
+
+    expect(await screen.findByText("Borrowers stub")).toBeOnTheScreen();
+    expect(screen).toHavePathname("/borrowers");
   });
 });

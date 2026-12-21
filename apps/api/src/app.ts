@@ -1,5 +1,6 @@
 import type { HealthResponse } from "@lent/shared";
 import Fastify, { type FastifyInstance } from "fastify";
+import { borrowersRoutes } from "./routes/borrowers";
 import { loansRoutes } from "./routes/loans";
 import { createMemoryStore, type LoanStore } from "./store";
 
@@ -15,6 +16,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
 
   app.get("/health", async (): Promise<HealthResponse> => ({ status: "ok" }));
   app.register(loansRoutes, { store, now });
+  app.register(borrowersRoutes, { store });
 
   return app;
 }

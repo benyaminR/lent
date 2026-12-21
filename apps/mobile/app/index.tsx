@@ -33,11 +33,18 @@ export default function HomeScreen() {
         ))}
       </View>
       <LoansBody state={state} onRetry={reload} />
-      <Link href="/loans/new" asChild>
-        <Pressable accessibilityRole="button" style={styles.add}>
-          <Text style={styles.addText}>Add loan</Text>
-        </Pressable>
-      </Link>
+      <View style={styles.actions}>
+        <Link href="/loans/new" asChild>
+          <Pressable accessibilityRole="button" style={styles.add}>
+            <Text style={styles.addText}>Add loan</Text>
+          </Pressable>
+        </Link>
+        <Link href="/borrowers" asChild>
+          <Pressable accessibilityRole="button" style={styles.add}>
+            <Text style={styles.addText}>Borrowers</Text>
+          </Pressable>
+        </Link>
+      </View>
     </View>
   );
 }
@@ -66,6 +73,7 @@ const styles = StyleSheet.create({
   filters: { flexDirection: "row", gap: 8, marginBottom: 12 },
   filter: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1 },
   filterSelected: { backgroundColor: "#ddd" },
-  add: { marginTop: 16, padding: 12, alignItems: "center", backgroundColor: "#222", borderRadius: 8 },
+  actions: { flexDirection: "row", gap: 8, marginTop: 16 },
+  add: { flex: 1, padding: 12, alignItems: "center", backgroundColor: "#222", borderRadius: 8 },
   addText: { color: "#fff", fontWeight: "600" },
 });
