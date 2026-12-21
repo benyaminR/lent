@@ -1,0 +1,163 @@
+# Lent's spec pipeline: builds the Unit issues of a spec issue in this repo.
+# Adapted from project-flow's examples/stone flow.
+#
+# Per Unit: implement → gate → review → gate → simplify → merge under a lock → full gate.
+# After every Unit merged green: spec review, naming audit and architecture review, one after
+# the other, then the PR to main.
+#
+#   project-flow start app --spec <N> --dry-run --no-baseline
+#   project-flow start app --spec <N> [--no-pr] [--no-baseline]
+#
+# The repo starts with only a README: the first Unit (the scaffold) creates package.json, the
+# lockfile and the `gate` script. Until it merges there is nothing to install and no gate, so the
+# install steps skip when there is no package.json, and the run must start with --no-baseline.
+#
+# Prompt paths are relative to this file. Shell commands run in a git worktree of the repo, cut
+# from `main`. `.project-flow/` may not be committed, so scripts are called from the main checkout:
+# `git rev-parse --git-common-dir` is the main checkout's .git from any of its worktrees.
+
+inputs:
+  spec:     { type: number,  description: "Spec issue number" }
+  pr:       { type: boolean, default: true, description: "Push the run branch and open or update the PR" }
+  baseline: { type: boolean, default: true, description: "Run the full gate before any Unit starts (needs the scaffold on main)" }
+
+base: main
+run_branch: "claude/lent-{{inputs.spec}}"
+
+defaults:
+  timeout: 45m
+
+# ---------------------------------------------------------------------------------------------
+# Gates. The gate is the one the scaffold Unit defines: `npm ci && npm run gate`
+# (typecheck, lint and test across every workspace). There is no path filtering: one gate covers
+# the whole monorepo, and a change to packages/shared can break both apps.
+
+gates:
+  # In an item worktree. `npm ci` first: the Unit may have changed dependencies, and a lockfile out
+  # of sync with package.json must fail here, not after the merge.
+  unit:
+    checks:
+      - &ignored                               # orchestrator commits run `git add -A`
+        { id: node_modules_ignored, run: "git check-ignore -q node_modules || { echo 'node_modules is not in .gitignore: it would be committed'; exit 1; }" }
+      - { id: install, run: "npm ci", timeout: 15m }
+      - &gate { id: gate, run: "npm run gate", timeout: 30m }
+
+  # In the run worktree, after `reinstall` (or `install` for the baseline).
+  full:
+    checks:
+      - *ignored
+      - *gate
+
+# ---------------------------------------------------------------------------------------------
+# Handlers run only when a failure names them, in the caller's context (same item, same
+# checkout), so {{last_failure}} and {{merge.pre_sha}} resolve.
+
+handlers:
+  - id: conflict
+    agent: prompts/conflict.md               # {{last_failure}} names the conflicting files
+  - id: reset
+    shell: "git reset -q --hard {{merge.pre_sha}} && git clean -fdq"
+
+# ---------------------------------------------------------------------------------------------
+# Top-level nodes run in list order, in the run worktree.
+
+nodes:
+  - id: discover                             # Units: open ready-for-agent issues whose "## Parent" is the spec
+    shell: 'node "$(git rev-parse --path-format=absolute --git-common-dir)/../.project-flow/scripts/discover.mjs" {{inputs.spec}}'
+    dry_run: run                             # prints [{"id", "title", "body", "depends_on"}, ...]
+
+  - id: install                              # main has no package.json until the scaffold merges
+    shell: "if [ -f package.json ]; then npm ci; else echo 'no package.json yet: nothing to install'; fi"
+    timeout: 15m
+
+  - id: baseline
+    gate: full
+    when: "{{inputs.baseline}}"
+
+  - id: units
+    for_each: "{{discover.output}}"
+    concurrency: 3
+    item_branch: "claude/lent-{{inputs.spec}}-{{item.id}}"
+    catch_up: true
+    catch_up_on_failure: [conflict]
+    nodes:
+      - id: unit_install                     # the scaffold Unit starts from a repo with only a README
+        shell: "if [ -f package.json ]; then npm ci; else echo 'no package.json yet: nothing to install'; fi"
+        timeout: 15m
+
+      - id: implement
+        agent: prompts/implement.md
+        max_runs: 3
+        timeout: 90m
+      - id: unit_gate
+        gate: unit
+        retry_from: implement
+
+      # unit_gate was green, so a red review_gate is the review's doing: the review fixes it.
+      - id: review
+        agent: prompts/review.md
+        max_runs: 2
+      - id: review_gate
+        gate: unit
+        retry_from: review
+
+      # Simplify never fails a Unit: if its gate is red, the Unit merges the reviewed code.
+      - id: complexity                       # prints true when the changed files have complexity findings
+        shell: 'node "$(git rev-parse --path-format=absolute --git-common-dir)/../.project-flow/scripts/complexity.mjs" {{run.branch}}'
+      - id: pre_simplify
+        shell: "git rev-parse HEAD"
+      - id: simplify
+        agent: prompts/simplify.md
+        when: "{{complexity.output}}"
+      - id: simplify_gate
+        gate: unit
+        when: "{{complexity.output}}"
+        continue_on_error: true
+      - id: keep_reviewed
+        shell: '[ "{{simplify_gate.status}}" != failed ] || { git reset -q --hard {{pre_simplify.output}} && git clean -fdq; }'
+
+      - id: integrate
+        lock: merge
+        nodes:
+          # A conflict the handler can't resolve fails the Unit. A red gate after a clean merge
+          # means the Unit breaks the run branch: undo the merge, catch up, and implement fixes it.
+          - id: merge
+            merge: {}
+            on_failure: [conflict]
+          - id: reinstall
+            shell: "npm ci"
+            timeout: 15m
+            on_failure: [reset]
+            retry_from: implement
+          - id: full_gate
+            gate: full
+            on_failure: [reset]
+            retry_from: implement
+      - id: close_issue
+        shell: 'gh issue close {{item.id}} --comment "Merged into {{run.branch}} as {{merge.merged_sha}} by project-flow."'
+        continue_on_error: true
+
+  # Reports change no code. They run one after the other once every Unit has merged green.
+  - id: spec_review
+    agent: prompts/spec-review.md
+    continue_on_error: true
+
+  - id: naming_audit
+    agent: prompts/naming-audit.md
+    continue_on_error: true
+
+  - id: architecture_review
+    agent: prompts/architecture-review.md
+    continue_on_error: true
+
+  - id: pr                                   # push, open or update the PR to main; never auto-merge
+    when: "{{inputs.pr}}"
+    shell: 'node "$(git rev-parse --path-format=absolute --git-common-dir)/../.project-flow/scripts/open-pr.mjs" {{inputs.spec}} {{run.branch}} {{run.base}}'
+    env:
+      UNITS: "{{discover.output}}"
+      SPEC_REVIEW: "{{spec_review.output}}"                   # empty unless the review is done
+      SPEC_REVIEW_STATUS: "{{spec_review.status}}"            # done | failed | skipped
+      NAMING_AUDIT: "{{naming_audit.output}}"
+      NAMING_AUDIT_STATUS: "{{naming_audit.status}}"
+      ARCHITECTURE_REVIEW: "{{architecture_review.output}}"
+      ARCHITECTURE_REVIEW_STATUS: "{{architecture_review.status}}"
