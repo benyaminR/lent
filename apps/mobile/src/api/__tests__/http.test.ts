@@ -12,8 +12,10 @@ function mockFetch(status: number, body: unknown) {
 }
 
 describe("request", () => {
+  const originalFetch = global.fetch;
+
   afterEach(() => {
-    jest.restoreAllMocks();
+    global.fetch = originalFetch;
   });
 
   it("calls the API URL and returns the parsed body on 200", async () => {

@@ -14,11 +14,6 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["**/*.{js,cjs}"],
-    languageOptions: { sourceType: "commonjs" },
-    rules: { "@typescript-eslint/no-require-imports": "off" },
-  },
-  {
     files: ["apps/mobile/**/*.{ts,tsx}"],
     ...reactHooks.configs.flat.recommended,
   },
