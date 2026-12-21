@@ -1,0 +1,10 @@
+{
+  "extends": ["expo/tsconfig.base", "../../tsconfig.base.json"],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["DOM", "ESNext"],
+    "customConditions": ["react-native"],
+    "types": ["jest", "node"]
+  },
+  "include": ["app", "src", "expo-env.d.ts"]
+}

@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Lent",
+    "slug": "lent",
+    "scheme": "lent",
+    "version": "0.0.0",
+    "plugins": ["expo-router"]
+  }
+}
