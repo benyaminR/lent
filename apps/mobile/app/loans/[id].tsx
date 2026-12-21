@@ -27,15 +27,15 @@ function LoanDetailBody({ state, onMarkReturned }: { state: LoanDetailState; onM
       ) : (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: state.returning }}
-          disabled={state.returning}
+          accessibilityState={{ disabled: state.isReturning }}
+          disabled={state.isReturning}
           onPress={onMarkReturned}
           style={styles.button}
         >
           <Text style={styles.buttonText}>Mark returned</Text>
         </Pressable>
       )}
-      {state.returnFailed && <Text style={styles.error}>Could not mark returned</Text>}
+      {state.hasReturnFailed && <Text style={styles.error}>Could not mark returned</Text>}
     </View>
   );
 }

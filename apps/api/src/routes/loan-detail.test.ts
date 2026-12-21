@@ -74,7 +74,9 @@ describe("POST /loans/:id/return", () => {
       payload: { returnedOn: "2026-12-04" },
     });
     expect(response.statusCode).toBe(400);
-    expect(ApiError.parse(response.json()).error).toBe("validation");
+    const body = ApiError.parse(response.json());
+    expect(body.error).toBe("validation");
+    expect(body.issues?.map((issue) => issue.path)).toEqual(["returnedOn"]);
   });
 
   it("returns 400 validation for an invalid returnedOn", async () => {

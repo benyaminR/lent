@@ -1,4 +1,4 @@
-import { type Loan, ReturnLoanInput } from "@lent/shared";
+import { ReturnLoanInput } from "@lent/shared";
 import type { FastifyPluginAsync } from "fastify";
 import { buildAlreadyReturnedError, buildNotFoundError, buildValidationError } from "../errors";
 import type { LoanStore } from "../store";
@@ -10,13 +10,13 @@ export interface LoanDetailRoutesOptions {
 
 type LoanParams = { Params: { id: string } };
 
-function toIsoDate(date: Date): string {
+function formatIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
 export const loanDetailRoutes: FastifyPluginAsync<LoanDetailRoutesOptions> = async (app, { store, now }) => {
   app.get<LoanParams>("/loans/:id", async (request, reply) => {
-    const loan: Loan | undefined = store.get(request.params.id);
+    const loan = store.get(request.params.id);
     if (!loan) return reply.code(404).send(buildNotFoundError("Loan not found"));
     return reply.send(loan);
   });
@@ -29,7 +29,7 @@ export const loanDetailRoutes: FastifyPluginAsync<LoanDetailRoutesOptions> = asy
     const loan = store.get(request.params.id);
     if (!loan) return reply.code(404).send(buildNotFoundError("Loan not found"));
     if (loan.returnedOn !== null) return reply.code(409).send(buildAlreadyReturnedError());
-    const returnedOn = parsed.data.returnedOn ?? toIsoDate(now());
+    const returnedOn = parsed.data.returnedOn ?? formatIsoDate(now());
     if (returnedOn < loan.lentOn) {
       const issue = { path: ["returnedOn"], message: "Returned on must not be before lent on" };
       return reply.code(400).send(buildValidationError([issue], "Invalid return"));

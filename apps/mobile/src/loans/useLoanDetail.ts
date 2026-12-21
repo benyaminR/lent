@@ -8,9 +8,9 @@ export type LoanDetailState =
   | { kind: "loading" }
   | { kind: "not_found" }
   | { kind: "error" }
-  | { kind: "loaded"; loan: Loan; returning: boolean; returnFailed: boolean };
+  | { kind: "loaded"; loan: Loan; isReturning: boolean; hasReturnFailed: boolean };
 
-function loadFailure(error: unknown): LoanDetailState {
+function classifyLoadFailure(error: unknown): LoanDetailState {
   return error instanceof ApiRequestError && error.status === 404 ? { kind: "not_found" } : { kind: "error" };
 }
 
@@ -21,24 +21,24 @@ export function useLoanDetail(id: string): { state: LoanDetailState; markReturne
   const setState = useCallback((next: LoanDetailState) => setCurrent({ id, state: next }), [id]);
 
   useEffect(() => {
-    let active = true;
+    let isActive = true;
     getLoan(id).then(
-      (loan) => active && setState({ kind: "loaded", loan, returning: false, returnFailed: false }),
-      (error: unknown) => active && setState(loadFailure(error)),
+      (loan) => isActive && setState({ kind: "loaded", loan, isReturning: false, hasReturnFailed: false }),
+      (error: unknown) => isActive && setState(classifyLoadFailure(error)),
     );
     return () => {
-      active = false;
+      isActive = false;
     };
   }, [id, setState]);
 
   const markReturned = useCallback(() => {
     const loaded = current.id === id ? current.state : undefined;
-    if (loaded?.kind !== "loaded" || loaded.returning) return;
+    if (loaded?.kind !== "loaded" || loaded.isReturning) return;
     const { loan } = loaded;
-    setState({ kind: "loaded", loan, returning: true, returnFailed: false });
+    setState({ kind: "loaded", loan, isReturning: true, hasReturnFailed: false });
     returnLoan(id).then(
-      (updated) => setState({ kind: "loaded", loan: updated, returning: false, returnFailed: false }),
-      () => setState({ kind: "loaded", loan, returning: false, returnFailed: true }),
+      (updated) => setState({ kind: "loaded", loan: updated, isReturning: false, hasReturnFailed: false }),
+      () => setState({ kind: "loaded", loan, isReturning: false, hasReturnFailed: true }),
     );
   }, [id, current, setState]);
 
